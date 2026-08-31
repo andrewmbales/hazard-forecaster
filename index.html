@@ -252,15 +252,15 @@ textarea{
   <div class="right">
 
     <section class="panel">
-      <h2>Chance the event has occurred</h2>
+      <h2>Chance the event occurs</h2>
       <p class="note" style="margin-bottom:14px">Solid line includes your evidence. Dotted line is the baseline alone.</p>
       <svg class="chart" id="chart" viewBox="0 0 620 300" role="img" aria-labelledby="chartTitle">
-        <title id="chartTitle">Cumulative probability of the event by year</title>
+        <title id="chartTitle">Probability the event occurs within a given number of years</title>
       </svg>
       <div class="horizons" style="margin-top:18px">
-        <div class="hz"><span class="n" id="h1">—</span><span class="l">by 1 year</span><span class="base" id="b1"></span></div>
-        <div class="hz"><span class="n" id="h3">—</span><span class="l">by 3 years</span><span class="base" id="b3"></span></div>
-        <div class="hz"><span class="n" id="h6">—</span><span class="l">by 6 years</span><span class="base" id="b6"></span></div>
+        <div class="hz"><span class="n" id="h1">—</span><span class="l">within 1 year</span><span class="base" id="b1"></span></div>
+        <div class="hz"><span class="n" id="h3">—</span><span class="l">within 3 years</span><span class="base" id="b3"></span></div>
+        <div class="hz"><span class="n" id="h6">—</span><span class="l">within 6 years</span><span class="base" id="b6"></span></div>
       </div>
     </section>
 
@@ -379,7 +379,7 @@ function drawChart(){
   for(var yr=0; yr<=YEARS; yr+=2){
     s += '<text x="'+X(yr).toFixed(1)+'" y="'+(H-PAD.b+17)+'" text-anchor="middle" font-size="11" fill="#4A5A64" font-family="Inter Tight,sans-serif">'+yr+'</text>';
   }
-  s += '<text x="'+(W-PAD.r)+'" y="'+(H-4)+'" text-anchor="end" font-size="11" fill="#8A948C" font-style="italic" font-family="Newsreader,serif">years elapsed</text>';
+  s += '<text x="'+(W-PAD.r)+'" y="'+(H-4)+'" text-anchor="end" font-size="11" fill="#8A948C" font-style="italic" font-family="Newsreader,serif">years from now</text>';
 
   function path(arr){
     var d = "M "+X(0).toFixed(1)+" "+Y(0).toFixed(1);
@@ -395,7 +395,7 @@ function drawChart(){
   });
 
   document.getElementById("chart").innerHTML =
-    '<title id="chartTitle">Cumulative probability of the event by year</title>' + s;
+    '<title id="chartTitle">Probability the event occurs within a given number of years</title>' + s;
 
   document.getElementById("h1").textContent = pct(ev[0]);
   document.getElementById("h3").textContent = pct(ev[2]);
