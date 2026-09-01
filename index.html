@@ -120,7 +120,7 @@ svg.chart{display:block;width:100%;height:auto}
 
 /* ---- ledger ---- */
 .ledger{margin-top:2px}
-.lrow{display:grid;grid-template-columns:1fr 132px 62px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule-soft)}
+.lrow{display:grid;grid-template-columns:1fr 112px 96px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule-soft)}
 .lrow:last-child{border-bottom:none}
 .lname{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lname.dead{color:var(--ink-soft);font-style:italic}
@@ -129,6 +129,7 @@ svg.chart{display:block;width:100%;height:auto}
 .bar i.pos{background:var(--verd)}
 .bar i.neg{background:var(--clay)}
 .lval{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-soft)}
+.lval .drift{color:var(--verd);white-space:nowrap}
 .empty{font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:14.5px;padding:6px 0}
 
 /* ---- variables ---- */
@@ -234,7 +235,7 @@ textarea{
           <span class="val" id="trendVal">flat</span>
         </div>
         <input type="range" id="trend" min="0.6" max="1.6" step="0.01" value="1">
-        <p class="hint">Multiplies the odds each year that passes without the event. Above one means risk builds; below one means it fades.</p>
+        <p class="hint">Multiplies the odds each year that passes without the return. Above one means risk builds; below one means it fades. If your variables already drift, leave this flat — otherwise you are counting the same rising risk twice.</p>
       </div>
     </section>
 
@@ -252,10 +253,10 @@ textarea{
   <div class="right">
 
     <section class="panel">
-      <h2>Chance the event occurs</h2>
+      <h2>Chance the return occurs</h2>
       <p class="note" style="margin-bottom:14px">Solid line includes your evidence. Dotted line is the baseline alone.</p>
       <svg class="chart" id="chart" viewBox="0 0 620 300" role="img" aria-labelledby="chartTitle">
-        <title id="chartTitle">Probability the event occurs within a given number of years</title>
+        <title id="chartTitle">Probability the return occurs within a given number of years</title>
       </svg>
       <div class="horizons" style="margin-top:18px">
         <div class="hz"><span class="n" id="h1">—</span><span class="l">within 1 year</span><span class="base" id="b1"></span></div>
@@ -275,8 +276,10 @@ textarea{
 
 <footer>
   <h3>How this computes</h3>
-  <p>Each variable contributes a likelihood ratio. In <em>uncertain</em> mode, with confidence <code>p</code> that the variable is true, the ratio is <code>[p·a + (1−p)(1−a)] / [p·b + (1−p)(1−b)]</code>, where <code>a = P(true | event)</code> and <code>b = P(true | no event)</code>. Averaging the likelihoods this way is not the same as interpolating between the two likelihood ratios, which overstates the evidence. In <em>graded</em> mode the contribution is <code>β·x</code> in log-odds, the logistic-regression form.</p>
-  <p>Ratios multiply into the baseline odds to give a hazard for each year: <code>h(k)</code>, the chance the event fires in year k given it hasn't yet. Those chain into a survival curve, <code>S(t) = ∏(1 − h(k))</code>, and the answer plotted is <code>1 − S(t)</code>. One model, three horizons, guaranteed to stay monotone.</p>
+  <p>Each variable contributes a likelihood ratio. In <em>uncertain</em> mode, with confidence <code>p</code> that the variable is true, the ratio is <code>[p·a + (1−p)(1−a)] / [p·b + (1−p)(1−b)]</code>, where <code>a = P(true | it happens)</code> and <code>b = P(true | it doesn't)</code>. Averaging the likelihoods this way is not the same as interpolating between the two likelihood ratios, which overstates the evidence. In <em>graded</em> mode the contribution is <code>β·x</code> in log-odds, the logistic-regression form.</p>
+  <p>Ratios multiply into the baseline odds to give a hazard for each year: <code>h(k)</code>, the chance it happens in year k given it hasn't yet. Those chain into a survival curve, <code>S(t) = ∏(1 − h(k))</code>, and the answer plotted is <code>1 − S(t)</code>. One model, three horizons, guaranteed to stay monotone.</p>
+  <p>A variable can also drift. Give it a ceiling and a half-life and its confidence moves as <code>p(k) = c + (p − c)·2^−(k−1)/H</code>, recomputed inside the survival loop rather than fixed at year one — an ordinary time-varying covariate, which is the thing discrete-time survival models handle most naturally. Because the ceiling moves your <em>confidence</em> and not the ratio itself, the evidence saturates at <code>a/b</code>: a drifting variable can never become more diagnostic than you said it was.</p>
+  <p>One assumption worth naming. Reading the confidence slider as a likelihood ratio is exact when the variable's marginal prior is one half; away from that, the same <code>p</code> implies a slightly different ratio. The slider is Pearl's virtual evidence wearing a friendlier label. References are in the README.</p>
   <p>The model treats variables as independent given the outcome. Two variables that are really the same signal wearing different hats will double-count and make the curve too confident. Merge them, or drop the weaker one.</p>
   <div class="io">
     <button id="copyBtn">Copy setup</button>
@@ -299,9 +302,9 @@ var uid = 0;
 
 function seed(){
   state.vars = [
-    { id:++uid, name:"Leading indicator present", mode:"unc", a:0.85, b:0.35, p:1 },
-    { id:++uid, name:"Capacity already in place", mode:"unc", a:0.60, b:0.55, p:0.5 },
-    { id:++uid, name:"Public commitment made",    mode:"unc", a:0.45, b:0.08, p:0 }
+    { id:++uid, name:"Example — strong evidence for", mode:"unc", a:0.85, b:0.35, p:1, pc:1, hl:3 },
+    { id:++uid, name:"Example — uncertain, no net signal", mode:"unc", a:0.60, b:0.55, p:0.5, pc:0.5, hl:3 },
+    { id:++uid, name:"Example — evidence against",    mode:"unc", a:0.45, b:0.08, p:0, pc:0, hl:3 }
   ];
 }
 
@@ -309,24 +312,43 @@ function seed(){
 
 function clamp(v,lo,hi){ return v<lo?lo:(v>hi?hi:v); }
 
-function logLR(v){
-  if(v.mode === "dose") return v.beta * v.x;
-  var a = clamp(v.a, 0.01, 0.99), b = clamp(v.b, 0.01, 0.99), p = clamp(v.p, 0, 1);
+// Exponential approach to a ceiling: half the remaining gap closes every hl years.
+// k = 1 returns v0 exactly; as k grows the value tends to c and stops there.
+function ramp(v0, c, hl, k){
+  if(c === undefined || hl === undefined || hl <= 0) return v0;
+  if(Math.abs(c - v0) < 1e-9 || k <= 1) return v0;
+  return c + (v0 - c) * Math.pow(2, -(k - 1) / hl);
+}
+
+// Does this variable move over the horizon?
+function drifts(v){
+  var v0 = v.mode === "dose" ? v.x : v.p;
+  var c  = v.mode === "dose" ? v.xc : v.pc;
+  return c !== undefined && v.hl > 0 && Math.abs(c - v0) >= 0.005;
+}
+
+function logLR(v, k){
+  if(k === undefined) k = 1;
+  if(v.mode === "dose") return v.beta * ramp(v.x, v.xc, v.hl, k);
+  var a = clamp(v.a, 0.01, 0.99), b = clamp(v.b, 0.01, 0.99);
+  var p = clamp(ramp(v.p, v.pc, v.hl, k), 0, 1);
   var num = p*a + (1-p)*(1-a);
   var den = p*b + (1-p)*(1-b);
   return Math.log(num/den);
 }
 
-function totalLog(){
-  return state.vars.reduce(function(s,v){ return s + logLR(v); }, 0);
+function totalLog(k){
+  return state.vars.reduce(function(s,v){ return s + logLR(v,k); }, 0);
 }
 
-// cumulative P(event by year t), t = 1..YEARS
+// cumulative P(return by year t), t = 1..YEARS
+// Evidence is recomputed each year so drifting variables are handled as
+// ordinary time-varying covariates.
 function curve(useEvidence){
-  var L = useEvidence ? totalLog() : 0;
   var o1 = state.base/(1-state.base);
   var surv = 1, out = [];
   for(var k=1;k<=YEARS;k++){
+    var L = useEvidence ? totalLog(k) : 0;
     var o = o1 * Math.pow(state.trend, k-1) * Math.exp(L);
     var h = o/(1+o);
     surv *= (1-h);
@@ -395,7 +417,7 @@ function drawChart(){
   });
 
   document.getElementById("chart").innerHTML =
-    '<title id="chartTitle">Probability the event occurs within a given number of years</title>' + s;
+    '<title id="chartTitle">Probability the return occurs within a given number of years</title>' + s;
 
   document.getElementById("h1").textContent = pct(ev[0]);
   document.getElementById("h3").textContent = pct(ev[2]);
@@ -414,25 +436,36 @@ function drawLedger(){
     document.getElementById("corrFlag").hidden = true;
     return;
   }
-  var scale = Math.max.apply(null, state.vars.map(function(v){ return Math.abs(logLR(v)); }).concat([0.7]));
+  var LAST = MARKS[MARKS.length-1];
+  var scale = Math.max.apply(null, state.vars.map(function(v){
+    return Math.max(Math.abs(logLR(v,1)), Math.abs(logLR(v,LAST)));
+  }).concat([0.7]));
   var html = "";
   state.vars.forEach(function(v){
-    var l = logLR(v), dead = Math.abs(l) < 0.05;
+    var l = logLR(v,1), moving = drifts(v);
+    var dead = Math.abs(l) < 0.05 && !moving;
     var w = Math.min(Math.abs(l)/scale, 1) * 49;
-    var bar = dead ? "" :
+    var bar = Math.abs(l) < 0.05 ? "" :
       '<i class="'+(l>0?"pos":"neg")+'" style="'+(l>0?("left:50%;width:"+w.toFixed(1)+"%"):("right:50%;width:"+w.toFixed(1)+"%"))+'"></i>';
+    var val = moving
+      ? lrLabel(l)+'<span class="drift"> → '+lrLabel(logLR(v,LAST))+'</span>'
+      : lrLabel(l);
     html += '<div class="lrow">'+
       '<span class="lname'+(dead?" dead":"")+'">'+esc(v.name || "Untitled")+(dead?" — no signal":"")+'</span>'+
       '<span class="bar">'+bar+'</span>'+
-      '<span class="lval">'+lrLabel(l)+'</span>'+
+      '<span class="lval">'+val+'</span>'+
     '</div>';
   });
   box.innerHTML = html;
 
-  var swing = state.vars.reduce(function(s,v){ return s + Math.abs(logLR(v)); }, 0);
+  var swing = 0;
+  for(var k=1;k<=YEARS;k++){
+    var sk = state.vars.reduce(function(s,v){ return s + Math.abs(logLR(v,k)); }, 0);
+    if(sk > swing) swing = sk;
+  }
   var flag = document.getElementById("corrFlag");
   if(swing > 6){
-    flag.textContent = "Your evidence swings the odds by more than 400×. That is a lot to carry, and it usually means two or more variables are measuring the same underlying thing. Check for overlap before trusting the tails.";
+    flag.textContent = "Your evidence swings the odds by more than 400× at some point in the window. That is a lot to carry, and it usually means two or more variables are measuring the same underlying thing. Check for overlap before trusting the tails.";
     flag.hidden = false;
   } else {
     flag.hidden = true;
@@ -455,7 +488,7 @@ function drawVars(){
 
 function varCard(v){
   var el = document.createElement("div");
-  el.className = "varcard" + (Math.abs(logLR(v)) > 0.05 ? " on" : "");
+  el.className = "varcard" + (Math.abs(logLR(v)) > 0.05 || drifts(v) ? " on" : "");
 
   var head = document.createElement("div");
   head.className = "vhead";
@@ -474,7 +507,8 @@ function varCard(v){
   });
   mode.addEventListener("change", function(){
     v.mode = mode.value;
-    if(v.mode === "dose" && v.beta === undefined){ v.beta = 1.6; v.x = 0.5; }
+    if(v.mode === "dose" && v.beta === undefined){ v.beta = 1.6; v.x = 0.5; v.xc = 0.5; }
+    if(v.hl === undefined) v.hl = 3;
     render();
   });
 
@@ -493,7 +527,7 @@ function varCard(v){
     var pair = document.createElement("div");
     pair.className = "pair";
     pair.appendChild(slider({
-      label:"True when the event happens", min:0.01, max:0.99, step:0.01, value:v.a,
+      label:"True when it happens", min:0.01, max:0.99, step:0.01, value:v.a,
       fmt:function(x){ return pct(x,0); },
       on:function(x){ v.a = x; render(); }
     }));
@@ -513,7 +547,25 @@ function varCard(v){
     el.appendChild(slider({
       label:"How sure are you it's true?", min:0, max:1, step:0.01, value:v.p,
       fmt:function(x){ return x===0 ? "certain it's false" : (x===1 ? "certain it's true" : pct(x,0)+" sure"); },
-      on:function(x){ v.p = x; render(); }
+      on:function(x){
+        // a variable that was static stays static when you move the confidence
+        if(v.pc === undefined || Math.abs(v.pc - v.p) < 1e-9) v.pc = x;
+        v.p = x; render();
+      }
+    }));
+
+    el.appendChild(slider({
+      label:"Where that confidence is heading", min:0, max:1, step:0.01,
+      value: v.pc === undefined ? v.p : v.pc,
+      fmt:function(x){ return Math.abs(x - v.p) < 0.005 ? "staying put" : pct(x,0); },
+      on:function(x){ v.pc = x; render(); }
+    }));
+
+    el.appendChild(slider({
+      label:"Half-life of that drift", min:0.5, max:15, step:0.5,
+      value: v.hl === undefined ? 3 : v.hl,
+      fmt:function(x){ return x.toFixed(1) + " yr"; },
+      on:function(x){ v.hl = x; render(); }
     }));
   } else {
     el.appendChild(slider({
@@ -524,7 +576,24 @@ function varCard(v){
     el.appendChild(slider({
       label:"Where it sits now", min:0, max:1, step:0.01, value:v.x,
       fmt:function(x){ return x.toFixed(2); },
-      on:function(x){ v.x = x; render(); }
+      on:function(x){
+        if(v.xc === undefined || Math.abs(v.xc - v.x) < 1e-9) v.xc = x;
+        v.x = x; render();
+      }
+    }));
+
+    el.appendChild(slider({
+      label:"Where it is heading", min:0, max:1, step:0.01,
+      value: v.xc === undefined ? v.x : v.xc,
+      fmt:function(x){ return Math.abs(x - v.x) < 0.005 ? "staying put" : x.toFixed(2); },
+      on:function(x){ v.xc = x; render(); }
+    }));
+
+    el.appendChild(slider({
+      label:"Half-life of that drift", min:0.5, max:15, step:0.5,
+      value: v.hl === undefined ? 3 : v.hl,
+      fmt:function(x){ return x.toFixed(1) + " yr"; },
+      on:function(x){ v.hl = x; render(); }
     }));
   }
   return el;
@@ -571,7 +640,7 @@ function render(){
   document.querySelectorAll(".varcard").forEach(function(c,i){
     var v = state.vars[i];
     if(!v) return;
-    c.classList.toggle("on", Math.abs(logLR(v)) > 0.05);
+    c.classList.toggle("on", Math.abs(logLR(v)) > 0.05 || drifts(v));
     if(c._strength && v.mode === "unc") strengthText(v, c._strength);
   });
 }
@@ -596,7 +665,7 @@ baseEl.addEventListener("input", syncBase);
 trendEl.addEventListener("input", syncTrend);
 
 document.getElementById("addBtn").addEventListener("click", function(){
-  state.vars.push({ id:++uid, name:"", mode:"unc", a:0.7, b:0.3, p:0.5 });
+  state.vars.push({ id:++uid, name:"", mode:"unc", a:0.7, b:0.3, p:0.5, pc:0.5, hl:3 });
   render();
   var cards = document.querySelectorAll(".varcard input[type=text]");
   if(cards.length) cards[cards.length-1].focus();
@@ -623,7 +692,7 @@ document.getElementById("pasteBtn").addEventListener("click", function(){
     var s = JSON.parse(ioBox.value);
     if(typeof s.base !== "number" || !Array.isArray(s.vars)) throw 0;
     state = s;
-    state.vars.forEach(function(v){ v.id = ++uid; });
+    state.vars.forEach(function(v){ v.id = ++uid; if(v.hl === undefined) v.hl = 3; });
     baseEl.value = Math.log(state.base)/Math.LN10;
     trendEl.value = state.trend;
     ioBox.hidden = true;

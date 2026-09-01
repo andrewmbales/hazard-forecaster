@@ -35,14 +35,44 @@ exactly 1 — complete ignorance about a variable means it tells you nothing, no
 matter how diagnostic it would be if you knew its value. Naive interpolation gets
 this wrong and quietly shifts your estimate.
 
+The formula is exact rather than approximate, but it carries an assumption about
+the variable's marginal prior. See *Where the math comes from* below.
+
 **Graded.** The variable has a magnitude, not a truth value. Contribution to
 log-odds is `β·x`, the ordinary logistic-regression form. Note the assumption: this
 is linear in log-odds, and real dose-response curves often aren't.
 
+## Drift
+
+Both kinds of variable can move over the horizon. Set where the value is heading
+and a half-life, and it approaches that ceiling geometrically:
+
+```
+p(k) = c + (p − c) · 2^(−(k−1)/H)
+```
+
+`k = 1` returns exactly what you set, so today's reading never changes. Half the
+remaining gap closes every `H` years, and the value tends to `c` and stops.
+
+What drifts is the **confidence**, not the likelihood ratio. That distinction is
+the whole design. Scaling the log-odds directly is unbounded — a modest growth
+factor compounds into false certainty within a decade. Moving `p` toward a
+ceiling instead means the evidence saturates at `a/b`: a drifting variable ends up
+exactly as diagnostic as you said it was when you set `a` and `b`, and no more.
+
+Leave the ceiling equal to the current value and the variable is static, which is
+how every variable starts. Setups saved before drift existed still load and
+behave identically.
+
+One caution. Per-variable drift and the year-over-year `trend` dial can model the
+same rising risk. If several variables drift upward, `trend` should usually go
+back to flat and mean only what your named variables don't already account for.
+Otherwise the same phenomenon is in the model twice.
+
 ## Chaining
 
 ```
-odds(k)  = odds_base · trend^(k−1) · ∏ LR
+odds(k)  = odds_base · trend^(k−1) · ∏ LRᵢ(k)
 h(k)     = odds / (1 + odds)
 S(t)     = ∏(1 − h(k))  for k = 1..t
 P(by t)  = 1 − S(t)
@@ -80,6 +110,82 @@ brilliant and the live model useless.
 
 "Copy setup" serializes the current model to JSON; "Load a setup" reads it back.
 Handy for sending someone your priors and asking whether they'd set them differently.
+
+## Where the math comes from
+
+Nothing here is homemade. Each piece is a standard construction, and it is worth
+knowing which literature to argue with when a number looks wrong.
+
+**Discrete-time survival modelling** — the hazard chain `S(t) = ∏(1 − h(k))`.
+
+- Cox, D.R. (1972). "Regression Models and Life-Tables." *Journal of the Royal
+  Statistical Society B* 34(2), 187–220. Proportional hazards, including the
+  discrete logistic form used here.
+- Allison, P.D. (1982). "Discrete-Time Methods for the Analysis of Event
+  Histories." *Sociological Methodology* 13, 61–98. The canonical applied
+  treatment: one row per case-year, logistic regression on the hazard.
+  <https://statisticalhorizons.com/wp-content/uploads/Allison.SM82.pdf>
+- Singer, J.D. & Willett, J.B. (1993). "It's About Time: Using Discrete-Time
+  Survival Analysis to Study Duration and the Timing of Events." *Journal of
+  Educational Statistics* 18(2), 155–195. Baseline-hazard specification and
+  time-varying predictors. <https://doi.org/10.3102/10769986018002155>
+- Prentice, R.L. & Gloeckler, L.A. (1978). "Regression Analysis of Grouped
+  Survival Data with Application to Breast Cancer Data." *Biometrics* 34(1), 57–67.
+
+**Evidence as multiplied likelihood ratios** — the ledger and its additive bars.
+
+- Good, I.J. (1950). *Probability and the Weighing of Evidence.* Weight of
+  evidence: log-likelihood-ratios add. That is what the bars are.
+- Kass, R.E. & Raftery, A.E. (1995). "Bayes Factors." *Journal of the American
+  Statistical Association* 90(430), 773–795.
+- Hand, D.J. & Yu, K. (2001). "Idiot's Bayes — Not So Stupid After All?"
+  *International Statistical Review* 69(3), 385–398. On why the conditional
+  independence assumption survives being wrong more often than it deserves to.
+
+**Uncertain evidence** — the confidence slider.
+
+- Pearl, J. (1988). *Probabilistic Reasoning in Intelligent Systems.* Morgan
+  Kaufmann. Virtual evidence: an uncertain observation enters as a likelihood
+  ratio rather than as a clamped probability. That is what the slider is.
+- Jeffrey, R.C. (1965). *The Logic of Decision.* Probability kinematics — the
+  other way to handle uncertain evidence, which fixes the posterior instead and
+  is not a fixed multiplier.
+- Chan, H. & Darwiche, A. (2005). "On the revision of probabilistic beliefs using
+  uncertain evidence." *Artificial Intelligence* 163(1), 67–90. Puts the two
+  approaches side by side and shows where they diverge.
+  <https://www.sciencedirect.com/science/article/pii/S0004370204001559>
+- Ben Mrad, A. et al. (2015). "An explication of uncertain evidence in Bayesian
+  networks: likelihood evidence and probabilistic evidence." *Applied
+  Intelligence*. <https://doi.org/10.1007/s10489-015-0678-6>
+
+**Time-varying covariates** — drift.
+
+- Fisher, L.D. & Lin, D.Y. (1999). "Time-Dependent Covariates in the Cox
+  Proportional-Hazards Regression Model." *Annual Review of Public Health* 20,
+  145–157.
+- Therneau, T.M. & Grambsch, P.M. (2000). *Modeling Survival Data: Extending the
+  Cox Model.* Springer.
+
+### The one assumption to know about
+
+The mixture formula is not a fudge. It is the exact Bayesian answer under two
+conditions: that what you know about the variable bears on the outcome only
+through the variable itself, and that the variable's marginal prior is one-half.
+
+Relax the second and the general form is
+
+```
+LR = (λ·a + 1 − a) / (λ·b + 1 − b),   λ = [p/(1−p)] · [(1−π)/π]
+```
+
+with `π` the marginal prior that the variable is true. At `π = 0.5` this reduces
+to `λ = p/(1−p)` and the two expressions are algebraically identical. Away from
+it they are not: with `a = 0.85`, `b = 0.35` and `p = 0.8`, the tool returns ×1.73
+where `π = 0.2` would imply ×2.20.
+
+The tool doesn't expose `π`. Adding it is a one-line change if you want it, but a
+uniform prior on a variable you are already unsure about is a defensible default,
+and it is what makes p = 0.5 return exactly 1.
 
 ## Limits
 
