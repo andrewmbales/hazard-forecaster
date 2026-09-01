@@ -125,7 +125,7 @@ svg.chart{display:block;width:100%;height:auto}
 .lname{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lname.dead{color:var(--ink-soft);font-style:italic}
 .bar{position:relative;height:15px;background:linear-gradient(to right,transparent calc(50% - .5px),var(--rule) calc(50% - .5px),var(--rule) calc(50% + .5px),transparent calc(50% + .5px))}
-.bar i{position:absolute;top:2px;height:11px;border-radius:1px;transition:left .18s ease,width .18s ease}
+.bar i{position:absolute;top:2px;height:11px;border-radius:1px;transition:left .1s ease,width .1s ease}
 .bar i.pos{background:var(--verd)}
 .bar i.neg{background:var(--clay)}
 .lval{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-soft)}
@@ -528,11 +528,13 @@ function varCard(v){
     pair.className = "pair";
     pair.appendChild(slider({
       label:"True when it happens", min:0.01, max:0.99, step:0.01, value:v.a,
+      get:function(){ return v.a; },
       fmt:function(x){ return pct(x,0); },
       on:function(x){ v.a = x; render(); }
     }));
     pair.appendChild(slider({
       label:"True when it doesn't", min:0.01, max:0.99, step:0.01, value:v.b,
+      get:function(){ return v.b; },
       fmt:function(x){ return pct(x,0); },
       on:function(x){ v.b = x; render(); }
     }));
@@ -546,6 +548,7 @@ function varCard(v){
 
     el.appendChild(slider({
       label:"How sure are you it's true?", min:0, max:1, step:0.01, value:v.p,
+      get:function(){ return v.p; },
       fmt:function(x){ return x===0 ? "certain it's false" : (x===1 ? "certain it's true" : pct(x,0)+" sure"); },
       on:function(x){
         // a variable that was static stays static when you move the confidence
@@ -557,6 +560,7 @@ function varCard(v){
     el.appendChild(slider({
       label:"Where that confidence is heading", min:0, max:1, step:0.01,
       value: v.pc === undefined ? v.p : v.pc,
+      get:function(){ return v.pc === undefined ? v.p : v.pc; },
       fmt:function(x){ return Math.abs(x - v.p) < 0.005 ? "staying put" : pct(x,0); },
       on:function(x){ v.pc = x; render(); }
     }));
@@ -564,17 +568,20 @@ function varCard(v){
     el.appendChild(slider({
       label:"Half-life of that drift", min:0.5, max:15, step:0.5,
       value: v.hl === undefined ? 3 : v.hl,
+      get:function(){ return v.hl === undefined ? 3 : v.hl; },
       fmt:function(x){ return x.toFixed(1) + " yr"; },
       on:function(x){ v.hl = x; render(); }
     }));
   } else {
     el.appendChild(slider({
       label:"Effect at full strength", min:-3, max:3, step:0.05, value:v.beta,
+      get:function(){ return v.beta; },
       fmt:function(x){ return lrLabel(x); },
       on:function(x){ v.beta = x; render(); }
     }));
     el.appendChild(slider({
       label:"Where it sits now", min:0, max:1, step:0.01, value:v.x,
+      get:function(){ return v.x; },
       fmt:function(x){ return x.toFixed(2); },
       on:function(x){
         if(v.xc === undefined || Math.abs(v.xc - v.x) < 1e-9) v.xc = x;
@@ -585,6 +592,7 @@ function varCard(v){
     el.appendChild(slider({
       label:"Where it is heading", min:0, max:1, step:0.01,
       value: v.xc === undefined ? v.x : v.xc,
+      get:function(){ return v.xc === undefined ? v.x : v.xc; },
       fmt:function(x){ return Math.abs(x - v.x) < 0.005 ? "staying put" : x.toFixed(2); },
       on:function(x){ v.xc = x; render(); }
     }));
@@ -592,6 +600,7 @@ function varCard(v){
     el.appendChild(slider({
       label:"Half-life of that drift", min:0.5, max:15, step:0.5,
       value: v.hl === undefined ? 3 : v.hl,
+      get:function(){ return v.hl === undefined ? 3 : v.hl; },
       fmt:function(x){ return x.toFixed(1) + " yr"; },
       on:function(x){ v.hl = x; render(); }
     }));
@@ -624,25 +633,42 @@ function slider(o){
     val.textContent = o.fmt(x);
     o.on(x);
   });
+  // Pull the thumb and its readout back into line with the model. Never touches
+  // the control currently being dragged, so every *other* slider stays live.
+  wrap._sync = function(){
+    if(o.get && document.activeElement !== inp){
+      var m = o.get();
+      if(Math.abs(parseFloat(inp.value) - m) > 1e-9) inp.value = m;
+    }
+    val.textContent = o.fmt(parseFloat(inp.value));
+  };
   wrap.appendChild(head); wrap.appendChild(inp);
   return wrap;
 }
 
 /* ---------- render ---------- */
 
-var focusKey = null;
-function render(){
-  var ae = document.activeElement;
-  var isSlider = ae && ae.tagName === "INPUT" && ae.type === "range";
-  if(!isSlider) drawVars();
-  drawChart();
-  drawLedger();
+// Cards are rebuilt only when the set of variables changes. Everything else is
+// updated in place, so dragging one slider moves the rest as you go instead of
+// leaving them stale until something else forces a redraw.
+var structure = null;
+
+function syncCards(){
   document.querySelectorAll(".varcard").forEach(function(c,i){
     var v = state.vars[i];
     if(!v) return;
     c.classList.toggle("on", Math.abs(logLR(v)) > 0.05 || drifts(v));
     if(c._strength && v.mode === "unc") strengthText(v, c._strength);
+    c.querySelectorAll(".ctl").forEach(function(w){ if(w._sync) w._sync(); });
   });
+}
+
+function render(){
+  var sig = state.vars.map(function(v){ return v.id + ":" + v.mode; }).join(",");
+  if(sig !== structure){ structure = sig; drawVars(); }
+  drawChart();
+  drawLedger();
+  syncCards();
 }
 
 /* ---------- wiring ---------- */
