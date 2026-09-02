@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Christ's Return Forecaster</title>
+<title>Forecaster for Christ's Return</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
@@ -311,10 +311,10 @@ textarea{
 
 <header>
   <h1>Forecaster for Christ's Return</h1>
-  <p class="sub">A discrete-time survival model you can steer by hand. Set a baseline annual rate, add evidence you're only partly sure of, and read the odds of His return within the next one, three, and six years.</p>
+  <p class="sub">A discrete-time survival model you can steer by hand. Set a baseline annual rate, add evidence you're only partly sure of, and read the chance of His return within the next one, three, and six years.</p>
 </header>
 
-<div class="sticky-read" id="stickyRead">
+<div class="sticky-read" id="stickyRead" aria-hidden="true">
   <span><b id="s1">—</b>within 1 yr</span>
   <span><b id="s3">—</b>within 3 yr</span>
   <span><b id="s6">—</b>within 6 yr</span>
@@ -350,7 +350,7 @@ textarea{
 
     <section class="panel">
       <h2>Evidence</h2>
-      <p class="note">Two ways to grade a variable. <b>Uncertain</b> means it's true or false and you don't know which — the slider is your confidence, and the model averages the two likelihoods properly. <b>Graded</b> means the variable itself has a magnitude, and its effect scales with the dial.</p>
+      <p class="note">Two ways to grade a variable. <b>Uncertain</b> means it's true or false and you don't know which — the slider is your confidence, and the model averages the two likelihoods properly. <b>Graded</b> means the variable itself has a magnitude, and its effect scales with the dial. Grade each sign on its own evidence, not on whether you think the return is near — otherwise the conclusion feeds itself. Halfway means your evidence says nothing either way.</p>
       <div id="vars"></div>
       <button class="add" id="addBtn">Add a variable</button>
       <div class="flag" id="corrFlag" hidden></div>
@@ -388,7 +388,7 @@ textarea{
   <p>Each variable contributes a likelihood ratio. In <em>uncertain</em> mode, with confidence <code>p</code> that the variable is true, the ratio is <code>[p·a + (1−p)(1−a)] / [p·b + (1−p)(1−b)]</code>, where <code>a = P(true | it happens)</code> and <code>b = P(true | it doesn't)</code>. Averaging the likelihoods this way is not the same as interpolating between the two likelihood ratios, which overstates the evidence. In <em>graded</em> mode the contribution is <code>β·x</code> in log-odds, the logistic-regression form.</p>
   <p>Ratios multiply into the baseline odds to give a hazard for each year: <code>h(k)</code>, the chance it happens in year k given it hasn't yet. Those chain into a survival curve, <code>S(t) = ∏(1 − h(k))</code>, and the answer plotted is <code>1 − S(t)</code>. One model, three horizons, guaranteed to stay monotone.</p>
   <p>A variable can also drift. Give it a ceiling and a half-life and its confidence moves as <code>p(k) = c + (p − c)·2^−(k−1)/H</code>, recomputed inside the survival loop rather than fixed at year one — an ordinary time-varying covariate, which is the thing discrete-time survival models handle most naturally. Because the ceiling moves your <em>confidence</em> and not the ratio itself, the evidence saturates at <code>a/b</code>: a drifting variable can never become more diagnostic than you said it was.</p>
-  <p>One assumption worth naming. Reading the confidence slider as a likelihood ratio is exact when the variable's marginal prior is one half; away from that, the same <code>p</code> implies a slightly different ratio. The slider is Pearl's virtual evidence wearing a friendlier label. References are in the README.</p>
+  <p>Two things the confidence slider is not. It is not your all-things-considered belief that the sign is true — it is what the sign's <em>own</em> evidence says, before you factor in whether you think the return is near. Graded that way, the arithmetic is exactly Pearl's virtual evidence and halfway means no information. Graded the other way, the conclusion quietly feeds itself. And <code>a</code> and <code>b</code> are a device for eliciting a hazard ratio: the result multiplies every year's odds equally, which is the proportional-hazards convention rather than a claim about any particular window. References are in the README.</p>
   <p>The model treats variables as independent given the outcome. Two variables that are really the same signal wearing different hats will double-count and make the curve too confident. Merge them, or drop the weaker one.</p>
   <div class="io">
     <button id="copyBtn">Copy setup</button>
@@ -547,7 +547,7 @@ function drawLedger(){
   var box = document.getElementById("ledger");
   if(!state.vars.length){
     box.innerHTML = '<p class="empty">No variables yet. The curve below is your baseline alone.</p>';
-    document.getElementById("corrFlag").hidden = true;
+    drawFlag();
     return;
   }
   var LAST = MARKS[MARKS.length-1];
@@ -572,14 +572,25 @@ function drawLedger(){
   });
   box.innerHTML = html;
 
+  drawFlag();
+}
+
+// Overconfidence warning. Evidence is checked at its peak across the window;
+// the trend dial is checked separately because it can do the same damage with
+// no variables at all, and the remedy is different.
+function drawFlag(){
   var swing = 0;
   for(var k=1;k<=YEARS;k++){
     var sk = state.vars.reduce(function(s,v){ return s + Math.abs(logLR(v,k)); }, 0);
     if(sk > swing) swing = sk;
   }
+  var trendSwing = Math.abs((YEARS-1) * Math.log(state.trend));
   var flag = document.getElementById("corrFlag");
   if(swing > 6){
     flag.textContent = "Your evidence swings the odds by more than 400× at some point in the window. That is a lot to carry, and it usually means two or more variables are measuring the same underlying thing. Check for overlap before trusting the tails.";
+    flag.hidden = false;
+  } else if(trendSwing > 3){
+    flag.textContent = "The year-over-year dial alone " + (state.trend > 1 ? "multiplies" : "divides") + " year-ten odds by " + Math.round(Math.exp(trendSwing)) + "×. That is more work than any single variable does — make sure it isn't standing in for evidence you could name.";
     flag.hidden = false;
   } else {
     flag.hidden = true;
@@ -683,7 +694,7 @@ function varCard(v){
     el.appendChild(slider({
       label:"How sure are you it's true?", min:0, max:1, step:0.01, value:v.p,
       get:function(){ return v.p; },
-      fmt:function(x){ return x===0 ? "certain it's false" : (x===1 ? "certain it's true" : pct(x,0)+" sure"); },
+      fmt:function(x){ return x===0 ? "certain it's false" : (x===1 ? "certain it's true" : (Math.abs(x-0.5)<0.005 ? "nothing either way" : pct(x,0)+" sure")); },
       on:function(x){
         // a variable that was static stays static when you move the confidence
         if(v.pc === undefined || Math.abs(v.pc - v.p) < 1e-9) v.pc = x;
@@ -817,6 +828,42 @@ function render(){
   drawChart();
   drawLedger();
   syncCards();
+  save();
+}
+
+/* ---------- loading ---------- */
+
+// Bring a loaded setup back into range. Hand-edited JSON is the normal case,
+// and one missing field otherwise turns every readout into NaN.
+function num(x, d){ return (typeof x === "number" && isFinite(x)) ? x : d; }
+function sanitize(s){
+  if(!s || typeof s !== "object") s = {};
+  var out = {
+    base:  clamp(num(s.base, 0.08), 0.001, 0.7),
+    trend: clamp(num(s.trend, 1), 0.6, 1.6),
+    vars:  []
+  };
+  (Array.isArray(s.vars) ? s.vars : []).forEach(function(v){
+    if(!v || typeof v !== "object") return;
+    var w = {
+      id: ++uid,
+      name: typeof v.name === "string" ? v.name : "",
+      mode: v.mode === "dose" ? "dose" : "unc",
+      hl: clamp(num(v.hl, 3), 0.5, 15)
+    };
+    if(w.mode === "dose"){
+      w.beta = clamp(num(v.beta, 1.6), -3, 3);
+      w.x    = clamp(num(v.x, 0.5), 0, 1);
+      w.xc   = clamp(num(v.xc, w.x), 0, 1);
+    } else {
+      w.a  = clamp(num(v.a, 0.7), 0.01, 0.99);
+      w.b  = clamp(num(v.b, 0.3), 0.01, 0.99);
+      w.p  = clamp(num(v.p, 0.5), 0, 1);
+      w.pc = clamp(num(v.pc, w.p), 0, 1);
+    }
+    out.vars.push(w);
+  });
+  return out;
 }
 
 /* ---------- wiring ---------- */
@@ -826,14 +873,14 @@ var baseEl = document.getElementById("base"), trendEl = document.getElementById(
 function syncBase(){
   state.base = Math.pow(10, parseFloat(baseEl.value));
   document.getElementById("baseVal").textContent = pct(state.base, state.base < 0.02 ? 2 : 1);
-  drawChart(); drawLedger();
+  drawChart(); drawLedger(); save();
 }
 function syncTrend(){
   state.trend = parseFloat(trendEl.value);
   var t = state.trend;
   document.getElementById("trendVal").textContent =
     Math.abs(t-1) < 0.015 ? "flat" : (t>1 ? "rising ×"+t.toFixed(2) : "fading ×"+t.toFixed(2));
-  drawChart();
+  drawChart(); drawFlag(); save();
 }
 baseEl.addEventListener("input", syncBase);
 trendEl.addEventListener("input", syncTrend);
@@ -846,6 +893,7 @@ document.getElementById("addBtn").addEventListener("click", function(){
 });
 
 document.getElementById("resetBtn").addEventListener("click", function(){
+  try{ localStorage.removeItem(KEY); }catch(e){}
   seed(); baseEl.value = -1.0969; trendEl.value = 1;
   syncBase(); syncTrend(); render();
 });
@@ -865,8 +913,7 @@ document.getElementById("pasteBtn").addEventListener("click", function(){
   try{
     var s = JSON.parse(ioBox.value);
     if(typeof s.base !== "number" || !Array.isArray(s.vars)) throw 0;
-    state = s;
-    state.vars.forEach(function(v){ v.id = ++uid; if(v.hl === undefined) v.hl = 3; });
+    state = sanitize(s);
     baseEl.value = Math.log(state.base)/Math.LN10;
     trendEl.value = state.trend;
     ioBox.hidden = true;
@@ -876,7 +923,24 @@ document.getElementById("pasteBtn").addEventListener("click", function(){
   }
 });
 
-seed(); syncBase(); syncTrend(); render();
+/* ---------- persistence ---------- */
+
+// The current setup survives a reload. "Start over" clears it.
+var KEY = "forecaster-setup";
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function restore(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(!raw) return false;
+    state = sanitize(JSON.parse(raw));
+    baseEl.value = Math.log(state.base)/Math.LN10;
+    trendEl.value = state.trend;
+    return true;
+  }catch(e){ return false; }
+}
+
+if(!restore()) seed();
+syncBase(); syncTrend(); render();
 })();
 </script>
 </body>

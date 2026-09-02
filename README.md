@@ -166,26 +166,29 @@ knowing which literature to argue with when a number looks wrong.
 - Therneau, T.M. & Grambsch, P.M. (2000). *Modeling Survival Data: Extending the
   Cox Model.* Springer.
 
-### The one assumption to know about
+### Two things the confidence slider is not
 
-The mixture formula is not a fudge. It is the exact Bayesian answer under two
-conditions: that what you know about the variable bears on the outcome only
-through the variable itself, and that the variable's marginal prior is one-half.
+It is not your all-things-considered belief that the sign is true. It is what the
+sign's *own* evidence says, before you factor in whether you think the return is
+near. Read that way, the mixture formula is exactly Pearl's virtual evidence — the
+slider sets the strength of your observation of the sign, `a` and `b` translate
+that into evidence about the outcome, and halfway means no information — with no
+further assumption needed.
 
-Relax the second and the general form is
+Read the other way ("how sure am I, all things considered?") the same number
+would call for Jeffrey's rule instead, and the neutral point would no longer sit
+at 50%: it would sit at the model's own prior for the sign, `a·P(H) + b·(1 − P(H))`,
+which with the defaults is about 39% against a one-year window and 55% against a
+six-year one. The practical difference is around ±10–20% on a variable's ratio.
+The more important problem with that reading is that it lets your belief in the
+conclusion leak back into the inputs, so the conclusion feeds itself. Grade each
+sign on its own evidence.
 
-```
-LR = (λ·a + 1 − a) / (λ·b + 1 − b),   λ = [p/(1−p)] · [(1−π)/π]
-```
-
-with `π` the marginal prior that the variable is true. At `π = 0.5` this reduces
-to `λ = p/(1−p)` and the two expressions are algebraically identical. Away from
-it they are not: with `a = 0.85`, `b = 0.35` and `p = 0.8`, the tool returns ×1.73
-where `π = 0.2` would imply ×2.20.
-
-The tool doesn't expose `π`. Adding it is a one-line change if you want it, but a
-uniform prior on a variable you are already unsure about is a defensible default,
-and it is what makes p = 0.5 return exactly 1.
+Nor are `a` and `b` a claim about any particular window. They are a device for
+eliciting a hazard ratio: the resulting multiplier is applied to every year's
+odds equally, which is the proportional-hazards convention. If it helps to hold a
+window in mind while setting them, the six-year horizon is the honest one, since
+that is the number people look at.
 
 ## Limits
 
