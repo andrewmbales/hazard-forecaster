@@ -168,21 +168,21 @@ knowing which literature to argue with when a number looks wrong.
 
 ### Two things the confidence slider is not
 
-It is not your all-things-considered belief that the sign is true. It is what the
-sign's *own* evidence says, before you factor in whether you think the return is
-near. Read that way, the mixture formula is exactly Pearl's virtual evidence — the
-slider sets the strength of your observation of the sign, `a` and `b` translate
+It is not your all-things-considered belief that the variable is true. It is what
+the variable's *own* evidence says, before you factor in whether you think the
+event is near. Read that way, the mixture formula is exactly Pearl's virtual evidence — the
+slider sets the strength of your observation of the variable, `a` and `b` translate
 that into evidence about the outcome, and halfway means no information — with no
 further assumption needed.
 
 Read the other way ("how sure am I, all things considered?") the same number
 would call for Jeffrey's rule instead, and the neutral point would no longer sit
-at 50%: it would sit at the model's own prior for the sign, `a·P(H) + b·(1 − P(H))`,
+at 50%: it would sit at the model's own prior for the variable, `a·P(H) + b·(1 − P(H))`,
 which with the defaults is about 39% against a one-year window and 55% against a
 six-year one. The practical difference is around ±10–20% on a variable's ratio.
 The more important problem with that reading is that it lets your belief in the
 conclusion leak back into the inputs, so the conclusion feeds itself. Grade each
-sign on its own evidence.
+variable on its own evidence.
 
 Nor are `a` and `b` a claim about any particular window. They are a device for
 eliciting a hazard ratio: the resulting multiplier is applied to every year's

@@ -311,7 +311,7 @@ textarea{
 
 <header>
   <h1>Forecaster Tool</h1>
-  <p class="sub">A discrete-time survival model you can steer by hand. Set a baseline annual rate, add evidence you're only partly sure of, and read the chance of the return within the next one, three, and six years.</p>
+  <p class="sub">A discrete-time survival model you can steer by hand. Set a baseline annual rate, add evidence you're only partly sure of, and read the chance of the event within the next one, three, and six years.</p>
 </header>
 
 <div class="sticky-read" id="stickyRead" aria-hidden="true">
@@ -344,13 +344,13 @@ textarea{
           <span class="val" id="trendVal">flat</span>
         </div>
         <input type="range" id="trend" min="0.6" max="1.6" step="0.01" value="1">
-        <p class="hint">Multiplies the odds each year that passes without the return. Above one means risk builds; below one means it fades. If your variables already drift, leave this flat — otherwise you are counting the same rising risk twice.</p>
+        <p class="hint">Multiplies the odds each year that passes without the event. Above one means risk builds; below one means it fades. If your variables already drift, leave this flat — otherwise you are counting the same rising risk twice.</p>
       </div>
     </section>
 
     <section class="panel">
       <h2>Evidence</h2>
-      <p class="note">Two ways to grade a variable. <b>Uncertain</b> means it's true or false and you don't know which — the slider is your confidence, and the model averages the two likelihoods properly. <b>Graded</b> means the variable itself has a magnitude, and its effect scales with the dial. Grade each sign on its own evidence, not on whether you think the return is near — otherwise the conclusion feeds itself. Halfway means your evidence says nothing either way.</p>
+      <p class="note">Two ways to grade a variable. <b>Uncertain</b> means it's true or false and you don't know which — the slider is your confidence, and the model averages the two likelihoods properly. <b>Graded</b> means the variable itself has a magnitude, and its effect scales with the dial. Grade each variable on its own evidence, not on whether you think the event is near — otherwise the conclusion feeds itself. Halfway means your evidence says nothing either way.</p>
       <div id="vars"></div>
       <button class="add" id="addBtn">Add a variable</button>
       <div class="flag" id="corrFlag" hidden></div>
@@ -362,10 +362,10 @@ textarea{
   <div class="right">
 
     <section class="panel">
-      <h2>Chance the return occurs</h2>
+      <h2>Chance the event occurs</h2>
       <p class="note" style="margin-bottom:14px">Solid line includes your evidence. Dotted line is the baseline alone.</p>
       <svg class="chart" id="chart" viewBox="0 0 620 300" role="img" aria-labelledby="chartTitle">
-        <title id="chartTitle">Probability the return occurs within a given number of years</title>
+        <title id="chartTitle">Probability the event occurs within a given number of years</title>
       </svg>
       <div class="horizons" style="margin-top:18px">
         <div class="hz"><span class="n" id="h1">—</span><span class="l">within 1 year</span><span class="base" id="b1"></span></div>
@@ -388,7 +388,7 @@ textarea{
   <p>Each variable contributes a likelihood ratio. In <em>uncertain</em> mode, with confidence <code>p</code> that the variable is true, the ratio is <code>[p·a + (1−p)(1−a)] / [p·b + (1−p)(1−b)]</code>, where <code>a = P(true | it happens)</code> and <code>b = P(true | it doesn't)</code>. Averaging the likelihoods this way is not the same as interpolating between the two likelihood ratios, which overstates the evidence. In <em>graded</em> mode the contribution is <code>β·x</code> in log-odds, the logistic-regression form.</p>
   <p>Ratios multiply into the baseline odds to give a hazard for each year: <code>h(k)</code>, the chance it happens in year k given it hasn't yet. Those chain into a survival curve, <code>S(t) = ∏(1 − h(k))</code>, and the answer plotted is <code>1 − S(t)</code>. One model, three horizons, guaranteed to stay monotone.</p>
   <p>A variable can also drift. Give it a ceiling and a half-life and its confidence moves as <code>p(k) = c + (p − c)·2^−(k−1)/H</code>, recomputed inside the survival loop rather than fixed at year one — an ordinary time-varying covariate, which is the thing discrete-time survival models handle most naturally. Because the ceiling moves your <em>confidence</em> and not the ratio itself, the evidence saturates at <code>a/b</code>: a drifting variable can never become more diagnostic than you said it was.</p>
-  <p>Two things the confidence slider is not. It is not your all-things-considered belief that the sign is true — it is what the sign's <em>own</em> evidence says, before you factor in whether you think the return is near. Graded that way, the arithmetic is exactly Pearl's virtual evidence and halfway means no information. Graded the other way, the conclusion quietly feeds itself. And <code>a</code> and <code>b</code> are a device for eliciting a hazard ratio: the result multiplies every year's odds equally, which is the proportional-hazards convention rather than a claim about any particular window. References are in the README.</p>
+  <p>Two things the confidence slider is not. It is not your all-things-considered belief that the variable is true — it is what the variable's <em>own</em> evidence says, before you factor in whether you think the event is near. Graded that way, the arithmetic is exactly Pearl's virtual evidence and halfway means no information. Graded the other way, the conclusion quietly feeds itself. And <code>a</code> and <code>b</code> are a device for eliciting a hazard ratio: the result multiplies every year's odds equally, which is the proportional-hazards convention rather than a claim about any particular window. References are in the README.</p>
   <p>The model treats variables as independent given the outcome. Two variables that are really the same signal wearing different hats will double-count and make the curve too confident. Merge them, or drop the weaker one.</p>
   <div class="io">
     <button id="copyBtn">Copy setup</button>
@@ -450,7 +450,7 @@ function totalLog(k){
   return state.vars.reduce(function(s,v){ return s + logLR(v,k); }, 0);
 }
 
-// cumulative P(return by year t), t = 1..YEARS
+// cumulative P(event by year t), t = 1..YEARS
 // Evidence is recomputed each year so drifting variables are handled as
 // ordinary time-varying covariates.
 function curve(useEvidence){
@@ -526,7 +526,7 @@ function drawChart(){
   });
 
   document.getElementById("chart").innerHTML =
-    '<title id="chartTitle">Probability the return occurs within a given number of years</title>' + s;
+    '<title id="chartTitle">Probability the event occurs within a given number of years</title>' + s;
 
   document.getElementById("h1").textContent = pct(ev[0]);
   document.getElementById("h3").textContent = pct(ev[2]);
